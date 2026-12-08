@@ -1,8 +1,4 @@
-# PROJET 2 — « Le Maquis Moderne » : spécifications complètes pour l'agent
-
-> **À l'agent (Antigravity) :** ce fichier est ta source de vérité pour concevoir et construire ce projet de A à Z.
-> Lis-le **en entier** avant toute action. Respecte l'ordre des phases (section 12) et les **points d'arrêt** (🛑) où tu dois attendre ma validation.
-> En cas de doute ou de contradiction avec la documentation officielle à jour d'un outil, **la documentation officielle l'emporte** : signale-le-moi.
+# PROJET 2 — « Le Maquis Moderne » :
 
 ---
 
