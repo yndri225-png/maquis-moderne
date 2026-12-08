@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  /* Palette immersive — Le Maquis Moderne */
+  --color-maquis-bg: #1a120b;
+  --color-maquis-surface: #241a11;
+  --color-maquis-cream: #f5ebdd;
+  --color-maquis-muted: #cbbba8;
+  --color-maquis-braise: #e8742c;
+  --color-maquis-bananier: #2f6b3a;
+
+  /* Courbe d'animation ease-out fluide */
+  --ease-maquis: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-maquis-bg: var(--color-maquis-bg);
+  --color-maquis-surface: var(--color-maquis-surface);
+  --color-maquis-cream: var(--color-maquis-cream);
+  --color-maquis-muted: var(--color-maquis-muted);
+  --color-maquis-braise: var(--color-maquis-braise);
+  --color-maquis-bananier: var(--color-maquis-bananier);
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-accent: var(--font-fraunces), Georgia, serif;
+}
+
+html {
+  background-color: var(--color-maquis-bg);
+  color: var(--color-maquis-cream);
+}
+
+body {
+  background-color: var(--color-maquis-bg);
+  color: var(--color-maquis-cream);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* Focus clavier toujours bien visible (accessibilité AA) */
+:focus-visible {
+  outline: 2px solid var(--color-maquis-braise);
+  outline-offset: 3px;
+}
+
+/* Bandeau d'avis clients en défilement continu avec pause au survol */
+@keyframes maquis-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-maquis-marquee {
+  display: flex;
+  width: max-content;
+  animation: maquis-marquee 32s linear infinite;
+}
+
+.animate-maquis-marquee:hover,
+.animate-maquis-marquee:focus-within {
+  animation-play-state: paused;
+}
+
+/* Respect strict de prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-maquis-marquee {
+    animation: none;
+  }
+}
