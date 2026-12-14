@@ -146,10 +146,12 @@ export function SocialButtons({
               delay: shouldReduceMotion ? 0 : idx * 0.06,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className={`inline-flex items-center justify-center gap-2.5 rounded-xl border transition-colors duration-300 ${
+            className={`inline-flex items-center justify-center gap-2.5 rounded-xl border backdrop-blur-md transition-all duration-300 ${
               item.isPrimary && !compact
-                ? "min-h-[52px] border-[#25D366] bg-[#25D366]/15 px-6 py-3 text-base font-medium text-[#F5EBDD]"
-                : "min-h-[48px] border-[#F5EBDD]/25 bg-[#241A11] px-4 py-2.5 text-sm font-medium text-[#F5EBDD]"
+                ? "min-h-[52px] border-[#25D366]/50 bg-[#25D366]/20 px-6 py-3 text-base font-semibold text-[#F5EBDD]"
+                : item.isPrimary
+                  ? "min-h-[48px] border-[#25D366]/50 bg-[#25D366]/20 px-4 py-2.5 text-sm font-semibold text-[#F5EBDD]"
+                  : "min-h-[48px] border-[#F5EBDD]/25 bg-[#241A11]/80 px-4 py-2.5 text-sm font-medium text-[#F5EBDD]"
             } ${item.hoverClass}`}
           >
             {item.icon}

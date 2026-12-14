@@ -8,6 +8,7 @@ import {
   getDirectionsUrl,
   RESTAURANT_CONFIG,
 } from "@/lib/config";
+import { getPublicSettings } from "@/lib/settings";
 import { createPublicClient } from "@/lib/supabase/public";
 
 // Revalidation ISR toutes les 60 secondes : toute modification dans /admin/menu
@@ -43,6 +44,7 @@ const FALLBACK_MARQUEE_ITEMS = [
 
 export default async function HomePage() {
   const supabase = createPublicClient();
+  const settings = await getPublicSettings();
 
   let categories: PublicCategory[] = [];
   let menuItems: PublicMenuItem[] = [];
@@ -295,15 +297,15 @@ export default async function HomePage() {
           <div className="lg:col-span-5 flex flex-wrap gap-4 lg:justify-end">
             <Link
               href="/reserver"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#E8742C] px-6 py-3 text-sm font-medium text-[#1A120B]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#E8742C]/55 bg-[#E8742C]/25 px-6 py-3 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#E8742C]/40 transition-all"
             >
               Réserver
             </Link>
             <a
-              href={getDirectionsUrl()}
+              href={getDirectionsUrl(settings.map_lat, settings.map_lng)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#F5EBDD]/40 px-6 py-3 text-sm font-medium text-[#F5EBDD]"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#F5EBDD]/40 bg-[#F5EBDD]/5 px-6 py-3 text-sm font-medium text-[#F5EBDD] backdrop-blur-md hover:border-[#E8742C] hover:bg-[#F5EBDD]/10 transition-all"
             >
               Itinéraire
             </a>

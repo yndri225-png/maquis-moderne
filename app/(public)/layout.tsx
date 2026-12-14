@@ -1,4 +1,3 @@
-import { CustomCursor } from "@/components/motion/CustomCursor";
 import { PageTransition } from "@/components/motion/PageTransition";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 import { FloatingActions } from "@/components/public/FloatingActions";
@@ -16,7 +15,6 @@ export default async function PublicLayout({
   return (
     <SmoothScrollProvider>
       <div className="flex min-h-screen flex-col bg-[#1A120B] text-[#F5EBDD]">
-        <CustomCursor />
         <SiteHeader />
         <PageTransition>
           <div className="flex-1">{children}</div>

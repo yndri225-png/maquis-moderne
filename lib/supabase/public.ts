@@ -1,4 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseConfig } from "@/lib/supabase/env";
 
 /**
  * Client Supabase public SANS cookies pour les Server Components publics (/, /menu).
@@ -6,14 +7,10 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
  * Retourne null si les variables d'environnement ne sont pas encore configurées.
  */
 export function createPublicClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
 
-  if (!url || !key) {
-    return null;
-  }
-
-  return createSupabaseClient(url, key, {
+  return createSupabaseClient(cfg.url, cfg.key, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

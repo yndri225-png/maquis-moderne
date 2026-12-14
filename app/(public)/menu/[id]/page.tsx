@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OrderDishButton } from "@/components/public/OrderModal";
 import { buildWhatsAppUrl, formatFCFA, RESTAURANT_CONFIG } from "@/lib/config";
 import { DEMO_MENU_ITEMS, DEMO_REVIEWS } from "@/lib/demo-menu";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -204,17 +205,24 @@ export default async function DishDetailPage({
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
+            <OrderDishButton
+              dish={{
+                id: dish.id,
+                name: dish.name,
+                price_fcfa: dish.price_fcfa,
+              }}
+            />
             <a
               href={waLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[48px] inline-flex items-center justify-center rounded-lg bg-[#E8742C] px-7 py-3 text-sm font-medium text-[#1A120B] hover:bg-[#f28744]"
+              className="min-h-[48px] inline-flex items-center justify-center rounded-lg border border-[#25D366]/50 bg-[#25D366]/20 px-6 py-3 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#25D366]/35 transition-all"
             >
               Commander sur WhatsApp
             </a>
             <Link
               href="/reserver"
-              className="min-h-[48px] inline-flex items-center justify-center rounded-lg border border-[#F5EBDD]/30 px-7 py-3 text-sm font-medium text-[#F5EBDD] hover:border-[#E8742C]"
+              className="min-h-[48px] inline-flex items-center justify-center rounded-lg border border-[#F5EBDD]/30 px-6 py-3 text-sm font-medium text-[#F5EBDD] hover:border-[#E8742C]"
             >
               Réserver une table
             </Link>

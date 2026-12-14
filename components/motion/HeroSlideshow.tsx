@@ -320,10 +320,10 @@ export function HeroSlideshow({
         <span>Cuisine Ivoirienne</span>
       </div>
 
-      <div className="relative z-10 mx-auto my-auto w-full max-w-[1440px] py-10">
-        {/* Titre géant révélé mot par mot (masque de bas en haut) */}
+      <div className="relative z-10 mx-auto my-auto w-full max-w-[1440px] py-10 text-center">
+        {/* Titre géant centré, révélé mot par mot (masque de bas en haut) */}
         <h1
-          className="font-display font-extrabold uppercase text-[#F5EBDD] leading-[0.9] tracking-[-0.03em]"
+          className="font-display font-extrabold uppercase text-[#F5EBDD] leading-[0.9] tracking-[-0.03em] text-center"
           style={{
             fontFamily: "var(--font-display)",
             fontSize: "clamp(3rem, 10vw, 9rem)",
@@ -363,23 +363,23 @@ export function HeroSlideshow({
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.12, ease: COURBE_EASE }}
-          className="mt-6 max-w-xl text-base sm:text-lg text-[#F5EBDD]/90 leading-[1.6]"
+          className="mx-auto mt-6 max-w-xl text-base sm:text-lg text-[#F5EBDD]/90 leading-[1.6] text-center"
         >
           Le Maquis Moderne — Braise nocturne, kedjenou en canari et accueil
           chaleureux à Cocody Riviera 3.
         </motion.p>
 
-        {/* 2 Boutons d'action principaux */}
+        {/* 2 Boutons d'action principaux centrés */}
         <motion.div
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.18, ease: COURBE_EASE }}
-          className="mt-8 flex flex-wrap items-center gap-4"
+          className="mt-8 flex flex-wrap items-center justify-center gap-4"
         >
           <MagneticButton>
             <Link
               href="/reserver"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#E8742C] px-7 py-3.5 text-base font-medium text-[#1A120B] transition-colors duration-300 hover:bg-[#f28744]"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#E8742C]/55 bg-[#E8742C]/25 px-7 py-3.5 text-base font-semibold text-[#F5EBDD] backdrop-blur-md transition-all duration-300 hover:bg-[#E8742C]/40 hover:border-[#E8742C]/85"
             >
               Réserver une table
             </Link>
@@ -390,7 +390,7 @@ export function HeroSlideshow({
               href={whatsappReserveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#F5EBDD]/50 bg-[#1A120B]/40 px-7 py-3.5 text-base font-medium text-[#F5EBDD] backdrop-blur-sm transition-colors duration-300 hover:border-[#E8742C] hover:text-[#E8742C]"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#25D366]/50 bg-[#25D366]/20 px-7 py-3.5 text-base font-semibold text-[#F5EBDD] backdrop-blur-md transition-all duration-300 hover:bg-[#25D366]/35 hover:border-[#25D366]/80"
             >
               Écrire sur WhatsApp
             </a>

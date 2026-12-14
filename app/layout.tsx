@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Bricolage_Grotesque, DM_Sans, Fraunces } from "next/font/google";
+import { NavigationLoader } from "@/components/ui/NavigationLoader";
 import "./globals.css";
 
 // Titres monumentaux (2 graisses max : 700, 800)
@@ -44,6 +46,9 @@ export default function RootLayout({
       className={`${bricolage.variable} ${dmSans.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#1A120B] text-[#F5EBDD]">
+        <Suspense fallback={null}>
+          <NavigationLoader />
+        </Suspense>
         {children}
       </body>
     </html>

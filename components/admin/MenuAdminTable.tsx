@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useOptimistic, useState, useTransition } from "react";
 import {
   createMenuItemAction,
   updateMenuItemAction,
@@ -345,6 +345,11 @@ function DishForm({
   );
 }
 
+type OptimisticAction =
+  | { type: "toggle"; id: string }
+  | { type: "dish_of_day"; id: string }
+  | { type: "delete"; id: string };
+
 export function MenuAdminTable({
   categories,
   items,
@@ -355,12 +360,45 @@ export function MenuAdminTable({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItemRow | null>(null);
   const [feedback, setFeedback] = useState<MenuActionState | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<number | "all">("all");
   const [isPending, startTransition] = useTransition();
+
+  const [optimisticItems, applyOptimistic] = useOptimistic(
+    items,
+    (state: MenuItemRow[], action: OptimisticAction) => {
+      switch (action.type) {
+        case "toggle":
+          return state.map((i) =>
+            i.id === action.id ? { ...i, is_available: !i.is_available } : i
+          );
+        case "dish_of_day":
+          return state.map((i) => ({
+            ...i,
+            is_dish_of_day: i.id === action.id,
+          }));
+        case "delete":
+          return state.filter((i) => i.id !== action.id);
+      }
+    }
+  );
 
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
 
+  const filteredItems = optimisticItems.filter((item) => {
+    const matchesCat =
+      selectedCategory === "all" || item.category_id === selectedCategory;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      (item.description ?? "").toLowerCase().includes(q);
+    return matchesCat && matchesSearch;
+  });
+
   function handleToggleAvailability(item: MenuItemRow) {
     startTransition(async () => {
+      applyOptimistic({ type: "toggle", id: item.id });
       const res = await toggleAvailabilityAction(item.id, !item.is_available);
       setFeedback(res);
     });
@@ -368,6 +406,7 @@ export function MenuAdminTable({
 
   function handleSetDishOfDay(item: MenuItemRow) {
     startTransition(async () => {
+      applyOptimistic({ type: "dish_of_day", id: item.id });
       const res = await setDishOfDayAction(item.id);
       setFeedback(res);
     });
@@ -378,6 +417,7 @@ export function MenuAdminTable({
       return;
     }
     startTransition(async () => {
+      applyOptimistic({ type: "delete", id: item.id });
       const res = await deleteMenuItemAction(item.id);
       setFeedback(res);
     });
@@ -385,13 +425,13 @@ export function MenuAdminTable({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-[#2A2420]">
-            Gestion du menu ({items.length} plats)
+            Gestion du menu ({optimisticItems.length} plats)
           </h1>
           <p className="text-sm text-[#2A2420]/70">
-            Ajoutez, modifiez ou réglez les jours de disponibilité en temps réel.
+            Modifiez vos plats, prix et disponibilités en un clic.
           </p>
         </div>
 
@@ -401,10 +441,48 @@ export function MenuAdminTable({
             setEditingItem(null);
             setShowCreateForm((prev) => !prev);
           }}
-          className="min-h-[44px] rounded-xl bg-[#E8792B] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#d4691d] cursor-pointer"
+          className="min-h-[42px] rounded-xl bg-[#E8792B] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#d4691d] transition cursor-pointer"
         >
           {showCreateForm ? "Fermer le formulaire" : "+ Ajouter un plat"}
         </button>
+      </div>
+
+      {/* Barre de recherche et filtres rapides */}
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#2A2420]/10 bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Rechercher un plat (ex : poisson, kedjenou...)"
+          className="w-full sm:max-w-xs min-h-[38px] rounded-xl border border-[#2A2420]/15 bg-[#F6EFE4]/50 px-3.5 py-1.5 text-sm text-[#2A2420] placeholder:text-[#2A2420]/45 focus:border-[#E8792B] focus:bg-white focus:outline-none"
+        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory("all")}
+            className={`min-h-[34px] rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+              selectedCategory === "all"
+                ? "bg-[#141110] text-white"
+                : "bg-[#2A2420]/5 text-[#2A2420]/75 hover:bg-[#2A2420]/10"
+            }`}
+          >
+            Tous ({optimisticItems.length})
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`min-h-[34px] rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                selectedCategory === cat.id
+                  ? "bg-[#E8792B] text-white"
+                  : "bg-[#2A2420]/5 text-[#2A2420]/75 hover:bg-[#2A2420]/10"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
       </div>
 
       {feedback?.success && (
@@ -443,9 +521,9 @@ export function MenuAdminTable({
         />
       )}
 
-      {items.length === 0 ? (
+      {filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-[#2A2420]/10 bg-white p-8 text-center text-sm text-[#2A2420]/70">
-          Aucun plat enregistré pour le moment.
+          Aucun plat ne correspond à votre recherche.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-[#2A2420]/10 bg-white shadow-sm">
@@ -461,10 +539,12 @@ export function MenuAdminTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#2A2420]/10">
-              {items.map((item) => (
+              {filteredItems.map((item) => (
                 <tr
                   key={item.id}
-                  className={item.is_available ? "" : "bg-[#2A2420]/[0.03] opacity-75"}
+                  className={`transition-colors hover:bg-[#F6EFE4]/40 ${
+                    item.is_available ? "" : "bg-[#2A2420]/[0.03] opacity-75"
+                  }`}
                 >
                   <td className="px-4 py-3 align-top">
                     <div className="font-semibold text-[#2A2420] flex flex-wrap items-center gap-2">
@@ -508,16 +588,15 @@ export function MenuAdminTable({
                     </button>
                   </td>
 
-                  <td className="px-4 py-3 align-top whitespace-nowrap text-right">
-                    <div className="inline-flex flex-wrap justify-end gap-2">
+                  <td className="px-4 py-3 align-middle whitespace-nowrap text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
                       {!item.is_dish_of_day && (
                         <button
                           type="button"
-                          disabled={isPending}
                           onClick={() => handleSetDishOfDay(item)}
-                          className="min-h-[36px] rounded-lg border border-[#C9973A]/50 px-2.5 py-1 text-xs font-medium text-[#8a6318] cursor-pointer"
+                          className="min-h-[34px] rounded-lg border border-[#C9973A]/45 px-2.5 py-1 text-xs font-medium text-[#8a6318] hover:bg-[#C9973A]/10 transition cursor-pointer"
                         >
-                          Plat du jour
+                          ★ Plat du jour
                         </button>
                       )}
                       <button
@@ -527,15 +606,14 @@ export function MenuAdminTable({
                           setShowCreateForm(false);
                           setEditingItem(item);
                         }}
-                        className="min-h-[36px] rounded-lg border border-[#2A2420]/20 px-2.5 py-1 text-xs font-medium text-[#2A2420] cursor-pointer"
+                        className="min-h-[34px] rounded-lg border border-[#2A2420]/20 px-2.5 py-1 text-xs font-medium text-[#2A2420] hover:bg-[#2A2420]/5 transition cursor-pointer"
                       >
                         Modifier
                       </button>
                       <button
                         type="button"
-                        disabled={isPending}
                         onClick={() => handleDelete(item)}
-                        className="min-h-[36px] rounded-lg border border-[#B5523B]/40 px-2.5 py-1 text-xs font-medium text-[#8C3320] cursor-pointer"
+                        className="min-h-[34px] rounded-lg border border-[#B5523B]/35 px-2.5 py-1 text-xs font-medium text-[#8C3320] hover:bg-[#B5523B]/10 transition cursor-pointer"
                       >
                         Supprimer
                       </button>

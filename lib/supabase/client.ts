@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { getSupabaseConfig } from "@/lib/supabase/env";
 
 /**
  * Crée un client Supabase pour le navigateur (Client Components 'use client').
@@ -6,8 +7,10 @@ import { createBrowserClient } from "@supabase/ssr";
  * et utilise uniquement la clé publique (soumise au Row Level Security).
  */
 export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-  );
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    throw new Error("Variables Supabase manquantes dans .env.local.");
+  }
+
+  return createBrowserClient(cfg.url, cfg.key);
 }

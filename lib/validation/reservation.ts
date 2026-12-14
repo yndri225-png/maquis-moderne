@@ -34,14 +34,13 @@ export const reservationSchema = z.object({
   email: z
     .string()
     .trim()
-    .optional()
-    .transform((val) => (val && val.length > 0 ? val : undefined))
-    .pipe(z.string().email("Adresse e-mail invalide.").optional()),
+    .min(1, "L'adresse e-mail est obligatoire.")
+    .email("Veuillez saisir une adresse e-mail valide."),
   party_size: z.coerce
     .number()
     .int("Le nombre de personnes doit être un entier.")
     .min(1, "Minimum 1 personne.")
-    .max(30, "Maximum 30 personnes par réservation en ligne."),
+    .max(100, "Maximum 100 personnes (capacité maximale du restaurant)."),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Veuillez choisir une date valide."),

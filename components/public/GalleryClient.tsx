@@ -459,7 +459,7 @@ export function GalleryClient({
         <MagneticButton>
           <Link
             href="/reserver"
-            className="min-h-[48px] inline-flex items-center justify-center rounded-lg bg-[#E8742C] px-7 py-3 text-sm font-medium text-[#1A120B] hover:bg-[#f28744]"
+            className="min-h-[48px] inline-flex items-center justify-center rounded-lg border border-[#E8742C]/55 bg-[#E8742C]/25 px-7 py-3 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#E8742C]/40 transition-all"
           >
             Réservez votre table
           </Link>

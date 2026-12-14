@@ -246,3 +246,13 @@ create policy "contact_messages_admin_all"
   for all
   using (public.is_admin())
   with check (public.is_admin());
+
+-- ============================================================================
+-- PERMISSIONS POSTGRESQL (GRANTS) POUR LES RÔLES SUPABASE (anon, authenticated)
+-- Le RLS continue d'appliquer strictement chaque règle de sécurité par ligne.
+-- ============================================================================
+grant usage on schema public to anon, authenticated;
+grant select on public.categories, public.menu_items, public.settings, public.reviews, public.gallery_images, public.awards, public.menu_item_ratings to anon, authenticated;
+grant insert on public.reservations, public.reviews, public.contact_messages to anon, authenticated;
+grant all on public.categories, public.menu_items, public.reservations, public.profiles, public.settings, public.reviews, public.gallery_images, public.awards, public.contact_messages to authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;

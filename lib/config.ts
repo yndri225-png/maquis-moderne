@@ -57,7 +57,8 @@ export function buildWhatsAppUrl(phone: string, message: string): string {
 /**
  * Lien Google Maps Itinéraire vers les coordonnées du restaurant.
  */
-export function getDirectionsUrl(): string {
-  const { lat, lng } = RESTAURANT_CONFIG.coordinates;
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+export function getDirectionsUrl(lat?: number, lng?: number): string {
+  const targetLat = lat ?? RESTAURANT_CONFIG.coordinates.lat;
+  const targetLng = lng ?? RESTAURANT_CONFIG.coordinates.lng;
+  return `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}`;
 }

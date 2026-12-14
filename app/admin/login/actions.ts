@@ -55,5 +55,5 @@ export async function loginAction(
     return { error: "Identifiants incorrects." };
   }
 
-  redirect("/admin/menu");
+  redirect("/admin/dashboard");
 }

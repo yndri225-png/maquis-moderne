@@ -27,11 +27,20 @@ const DEFAULT_SETTINGS: PublicSettings = {
   map_label: `${RESTAURANT_CONFIG.name} — ${RESTAURANT_CONFIG.address}`,
 };
 
+// Cache mémoire court (60s) pour éviter une requête réseau Supabase à chaque changement de page
+let settingsCache: { data: PublicSettings; expiresAt: number } | null = null;
+const SETTINGS_CACHE_TTL_MS = 60_000;
+
 /**
  * Récupère les paramètres publics (réseaux sociaux, coordonnées GPS) depuis Supabase
  * sans cookies pour préserver le cache ISR.
  */
 export async function getPublicSettings(): Promise<PublicSettings> {
+  const now = Date.now();
+  if (settingsCache && settingsCache.expiresAt > now) {
+    return settingsCache.data;
+  }
+
   const supabase = createPublicClient();
   if (!supabase) return DEFAULT_SETTINGS;
 
@@ -58,7 +67,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     };
   }
 
-  return {
+  const resolved: PublicSettings = {
     whatsapp_number: data.whatsapp_number ?? DEFAULT_SETTINGS.whatsapp_number,
     facebook_url: data.facebook_url ?? null,
     instagram_url: data.instagram_url ?? null,
@@ -70,4 +79,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     map_lng: data.map_lng ?? DEFAULT_SETTINGS.map_lng,
     map_label: data.map_label ?? DEFAULT_SETTINGS.map_label,
   };
+
+  settingsCache = { data: resolved, expiresAt: now + SETTINGS_CACHE_TTL_MS };
+  return resolved;
 }

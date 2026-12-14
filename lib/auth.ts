@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -7,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
  * À appeler en début de chaque page/layout admin et de chaque Server Action admin.
  * Redirige vers /admin/login si la vérification échoue.
  */
-export async function requireAdmin() {
+export const requireAdmin = cache(async () => {
   const supabase = await createClient();
 
   // Toujours utiliser getUser() (vérifie le token auprès de Supabase Auth, contrairement à getSession())
@@ -32,4 +33,4 @@ export async function requireAdmin() {
   }
 
   return { supabase, user };
-}
+});

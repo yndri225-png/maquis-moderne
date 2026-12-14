@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseConfig } from "@/lib/supabase/env";
 
 /**
  * Proxy Next.js 16 (remplace middleware.ts) :
@@ -7,14 +8,20 @@ import { NextResponse, type NextRequest } from "next/server";
  * 2. Protège les routes /admin/* en vérifiant la connexion et le rôle 'admin' dans `profiles`.
  */
 export async function proxy(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const pathname = request.nextUrl.pathname;
+  const isAdminRoute = pathname.startsWith("/admin");
 
-  // Si .env.local n'est pas encore configuré, on laisse passer les routes publiques
-  // et on redirige les routes admin protégées vers /admin/login
-  if (!supabaseUrl || !supabaseKey) {
-    const pathname = request.nextUrl.pathname;
-    if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+  // Les routes publiques n'ont besoin d'aucun appel Supabase Auth dans le proxy :
+  // retour immédiat en 0 ms pour des transitions instantanées.
+  if (!isAdminRoute) {
+    return NextResponse.next({ request });
+  }
+
+  const cfg = getSupabaseConfig();
+
+  // Si .env.local n'est pas encore configuré, on redirige les routes admin protégées vers /admin/login
+  if (!cfg) {
+    if (pathname !== "/admin/login") {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/admin/login";
       return NextResponse.redirect(loginUrl);
@@ -26,7 +33,7 @@ export async function proxy(request: NextRequest) {
     request,
   });
 
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+  const supabase = createServerClient(cfg.url, cfg.key, {
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -46,38 +53,31 @@ export async function proxy(request: NextRequest) {
     }
   );
 
+  const isLoginPage = pathname === "/admin/login";
+
   // IMPORTANT : ne pas placer de logique entre createServerClient et getUser()
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const isAdminRoute = pathname.startsWith("/admin");
-  const isLoginPage = pathname === "/admin/login";
+  // Si on accède à /admin/* (hors /admin/login) sans session → redirection rapide vers /admin/login
+  // (La vérification fine du rôle 'admin' dans profiles est effectuée par requireAdmin() côté serveur.)
+  if (!isLoginPage && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/admin/login";
+    return NextResponse.redirect(loginUrl);
+  }
 
-  if (isAdminRoute) {
-    // Vérifie si l'utilisateur connecté possède bien le rôle 'admin'
-    let isAdmin = false;
-    if (user) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single();
-      isAdmin = profile?.role === "admin";
-    }
-
-    // Si on accède à /admin/* (hors /admin/login) sans être admin → redirection vers /admin/login
-    if (!isLoginPage && !isAdmin) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/admin/login";
-      return NextResponse.redirect(loginUrl);
-    }
-
-    // Si un admin déjà connecté va sur /admin/login → redirection directe vers /admin/menu
-    if (isLoginPage && isAdmin) {
+  // Si un admin déjà connecté va sur /admin/login → redirection directe vers /admin/dashboard
+  if (isLoginPage && user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (profile?.role === "admin") {
       const adminUrl = request.nextUrl.clone();
-      adminUrl.pathname = "/admin/menu";
+      adminUrl.pathname = "/admin/dashboard";
       return NextResponse.redirect(adminUrl);
     }
   }

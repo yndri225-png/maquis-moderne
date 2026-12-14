@@ -28,7 +28,7 @@ create table public.reservations (
   customer_name text not null check (char_length(customer_name) between 2 and 80),
   phone text not null check (phone ~ '^\+225[0-9]{10}$'),
   email text,
-  party_size int not null check (party_size between 1 and 30),
+  party_size int not null check (party_size between 1 and 100),
   reserved_at timestamptz not null,
   occasion text,
   note text check (note is null or char_length(note) <= 500),

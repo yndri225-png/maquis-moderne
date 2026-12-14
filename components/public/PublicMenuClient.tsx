@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { MagneticButton } from "@/components/motion/MagneticButton";
+import { OrderModal, type OrderableDish } from "@/components/public/OrderModal";
 import { ReviewFormModal } from "@/components/public/ReviewFormModal";
 import { buildWhatsAppUrl, formatFCFA } from "@/lib/config";
 
@@ -92,11 +93,55 @@ export function PublicMenuClient({
   const shouldReduceMotion = useReducedMotion();
 
   const initialDayParam = Number(searchParams.get("jour"));
-  const initialDay =
-    initialDayParam >= 1 && initialDayParam <= 7 ? initialDayParam : todayIso;
   const initialCat = searchParams.get("cat") ?? "all";
 
-  const [selectedDay, setSelectedDay] = useState<number>(initialDay);
+  // Génère les 14 prochains jours (2 semaines) en commençant toujours par le jour J (heure d'Abidjan)
+  const twoWeekDays = useMemo(() => {
+    const nowAbidjan = new Date(
+      new Date().toLocaleString("en-US", { timeZone: "Africa/Abidjan" })
+    );
+    const list: {
+      index: number;
+      dateKey: string;
+      iso: number;
+      short: string;
+      dateNum: string;
+      isToday: boolean;
+      closed: boolean;
+    }[] = [];
+
+    for (let offset = 0; offset < 14; offset++) {
+      const d = new Date(nowAbidjan);
+      d.setDate(nowAbidjan.getDate() + offset);
+      const jsDay = d.getDay(); // 0=Dim..6=Sam
+      const iso = jsDay === 0 ? 7 : jsDay;
+      const dayMeta = DAYS.find((x) => x.iso === iso) ?? DAYS[0];
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      list.push({
+        index: offset,
+        dateKey: `${d.getFullYear()}-${mm}-${dd}`,
+        iso,
+        short: dayMeta.short,
+        dateNum: `${dd}/${mm}`,
+        isToday: offset === 0,
+        closed: dayMeta.closed,
+      });
+    }
+    return list;
+  }, []);
+
+  const initialIndex = useMemo(() => {
+    if (initialDayParam >= 1 && initialDayParam <= 7) {
+      const idx = twoWeekDays.findIndex((d) => d.iso === initialDayParam);
+      return idx >= 0 ? idx : 0;
+    }
+    return 0;
+  }, [initialDayParam, twoWeekDays]);
+
+  const [selectedDateIndex, setSelectedDateIndex] =
+    useState<number>(initialIndex);
+  const selectedDay = twoWeekDays[selectedDateIndex]?.iso ?? todayIso;
   const [selectedCat, setSelectedCat] = useState<string>(initialCat);
   const [selectedTag, setSelectedTag] = useState<string>("all");
   const [selectedSpicy, setSelectedSpicy] = useState<number | "all">("all");
@@ -105,6 +150,7 @@ export function PublicMenuClient({
     categories[0]?.slug ?? ""
   );
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [orderingItem, setOrderingItem] = useState<OrderableDish | null>(null);
 
   const ratingMap = useMemo(
     () => new Map(ratings.map((r) => [r.menu_item_id, r])),
@@ -255,7 +301,7 @@ export function PublicMenuClient({
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#E8742C] px-5 py-2.5 text-sm font-medium text-[#1A120B] hover:bg-[#f28744] transition-colors"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#25D366]/50 bg-[#25D366]/20 px-5 py-2.5 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#25D366]/35 transition-all"
               >
                 Commander sur WhatsApp
               </a>
@@ -270,20 +316,20 @@ export function PublicMenuClient({
       <section className="space-y-6">
         <div>
           <p className="text-xs uppercase tracking-widest text-[#CBBBA8] mb-3">
-            Choisir un jour de la semaine
+            Choisir un jour (sur 2 semaines — à partir d&apos;aujourd&apos;hui)
           </p>
           <div className="flex flex-wrap gap-2">
-            {DAYS.map((day) => {
-              const isSelected = selectedDay === day.iso;
+            {twoWeekDays.map((day) => {
+              const isSelected = selectedDateIndex === day.index;
               return (
                 <button
-                  key={day.iso}
+                  key={day.dateKey}
                   type="button"
                   onClick={() => {
-                    setSelectedDay(day.iso);
+                    setSelectedDateIndex(day.index);
                     updateUrlParams(day.iso, selectedCat);
                   }}
-                  className={`min-h-[44px] rounded-lg border px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[48px] rounded-xl border px-3.5 py-2 text-left transition-colors cursor-pointer ${
                     day.closed
                       ? isSelected
                         ? "border-[#E8742C]/60 bg-[#241A11] text-[#CBBBA8]"
@@ -293,11 +339,21 @@ export function PublicMenuClient({
                         : "border-[#F5EBDD]/20 bg-[#241A11] text-[#F5EBDD] hover:border-[#E8742C]"
                   }`}
                 >
-                  {day.short}
-                  {day.closed && (
-                    <span className="ml-1.5 text-[11px] opacity-75">
-                      (Fermé)
+                  <div className="flex items-center gap-1.5 text-sm font-semibold">
+                    <span>{day.short}</span>
+                    <span className="text-xs opacity-75">{day.dateNum}</span>
+                  </div>
+                  {day.isToday && (
+                    <span
+                      className={`block text-[10px] font-bold uppercase tracking-wider ${
+                        isSelected ? "text-[#1A120B]/80" : "text-[#E8742C]"
+                      }`}
+                    >
+                      Aujourd&apos;hui
                     </span>
+                  )}
+                  {!day.isToday && day.closed && (
+                    <span className="block text-[10px] opacity-75">Fermé</span>
                   )}
                 </button>
               );
@@ -567,14 +623,27 @@ export function PublicMenuClient({
                           })}
                         </div>
 
-                        <div className="mt-5 flex items-center gap-2 pt-3 border-t border-[#F5EBDD]/10">
+                        <div className="mt-5 flex flex-wrap items-center gap-2 pt-3 border-t border-[#F5EBDD]/10">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOrderingItem({
+                                id: item.id,
+                                name: item.name,
+                                price_fcfa: item.price_fcfa,
+                              })
+                            }
+                            className="flex-1 min-w-[130px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#E8742C]/60 bg-[#E8742C]/25 px-3 py-2 text-xs font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#E8742C]/40 transition-all"
+                          >
+                            Commander sur le site
+                          </button>
                           <a
                             href={waLink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#E8742C] px-3 py-2 text-xs font-medium text-[#1A120B] hover:bg-[#f28744] transition-colors"
+                            className="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#25D366]/50 bg-[#25D366]/20 px-3 py-2 text-xs font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#25D366]/35 transition-all"
                           >
-                            Commander sur WhatsApp
+                            Via WhatsApp
                           </a>
                           <Link
                             href={`/menu/${item.id}`}
@@ -783,7 +852,7 @@ export function PublicMenuClient({
         <div className="flex flex-wrap gap-3">
           <Link
             href="/reserver"
-            className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#E8742C] px-6 py-3 text-sm font-medium text-[#1A120B] hover:bg-[#f28744]"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#E8742C]/55 bg-[#E8742C]/25 px-6 py-3 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#E8742C]/40 transition-all"
           >
             Réserver une table
           </Link>
@@ -791,7 +860,7 @@ export function PublicMenuClient({
             href={generalWhatsApp}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#F5EBDD]/30 px-6 py-3 text-sm font-medium text-[#F5EBDD] hover:border-[#E8742C]"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#25D366]/50 bg-[#25D366]/20 px-6 py-3 text-sm font-semibold text-[#F5EBDD] backdrop-blur-md hover:bg-[#25D366]/35 transition-all"
           >
             Commander sur WhatsApp
           </a>
@@ -802,6 +871,12 @@ export function PublicMenuClient({
         <ReviewFormModal
           dishes={items.map((i) => ({ id: i.id, name: i.name }))}
           onClose={() => setShowReviewModal(false)}
+        />
+      )}
+      {orderingItem && (
+        <OrderModal
+          dish={orderingItem}
+          onClose={() => setOrderingItem(null)}
         />
       )}
     </div>

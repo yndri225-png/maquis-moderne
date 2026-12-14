@@ -65,15 +65,23 @@ export function RestaurantMap({
       ref={containerRef}
       className="relative overflow-hidden rounded-2xl border border-[#F5EBDD]/15 bg-[#241A11] shadow-lg"
     >
-      {/* Repère animé au-dessus de la carte */}
+      {/* Repère animé + accès direct Google Maps mobile */}
       <div className="flex items-center justify-between gap-3 border-b border-[#F5EBDD]/15 bg-[#1A120B]/90 px-4 py-3">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[#F5EBDD]">
-          <span className="relative flex h-2.5 w-2.5">
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E8742C] opacity-75" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#E8742C]" />
           </span>
-          <span>Nous sommes ici · {label}</span>
+          <span className="truncate">Nous sommes ici · {label}</span>
         </div>
+        <a
+          href={directionsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#E8742C]/50 bg-[#E8742C]/20 px-3 py-1 text-[11px] font-semibold text-[#F5EBDD] hover:bg-[#E8742C]/35 transition"
+        >
+          Ouvrir Maps ↗
+        </a>
       </div>
 
       {shouldRenderIframe ? (
