@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 const loginSchema = z.object({
@@ -21,6 +22,14 @@ export async function loginAction(
   _prevState: LoginState,
   formData: FormData
 ): Promise<LoginState> {
+  // Protection anti brute-force : 5 tentatives max / 15 minutes par IP
+  const rl = await checkRateLimit("admin:login", 5, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return {
+      error: `Trop de tentatives de connexion. Réessayez dans ${Math.ceil(rl.retryAfterSeconds / 60)} minute(s).`,
+    };
+  }
+
   const parsed = loginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -37,8 +46,11 @@ export async function loginAction(
     password: parsed.data.password,
   });
 
-  if (error || !data.user) {
+  if (error || !data.user || !data.user.email_confirmed_at) {
     // Message volontairement générique pour ne pas révéler si l'e-mail existe
+    if (data.user && !data.user.email_confirmed_at) {
+      await supabase.auth.signOut();
+    }
     return { error: "Identifiants incorrects." };
   }
 

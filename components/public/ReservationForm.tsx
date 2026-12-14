@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   createReservationAction,
@@ -51,6 +51,31 @@ export function ReservationForm({
   const [selectedDate, setSelectedDate] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
   const [noteLength, setNoteLength] = useState(0);
+  const [slotCapacity, setSlotCapacity] = useState<number>(100);
+  const [slotOccupancy, setSlotOccupancy] = useState<Record<string, number>>(
+    {}
+  );
+
+  // Charge la disponibilité réelle des créneaux dès qu'une date est sélectionnée
+  useEffect(() => {
+    if (selectedDate.length !== 10) return;
+    const dayOfWeek = new Date(`${selectedDate}T12:00:00Z`).getUTCDay();
+    if (dayOfWeek === 1) return;
+
+    let cancelled = false;
+    fetch(`/api/availability?date=${encodeURIComponent(selectedDate)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { capacity?: number; occupancy?: Record<string, number> } | null) => {
+        if (cancelled || !json) return;
+        if (typeof json.capacity === "number") setSlotCapacity(json.capacity);
+        if (json.occupancy) setSlotOccupancy(json.occupancy);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate]);
 
   const [state, formAction, isPending] = useActionState(
     createReservationAction,
@@ -68,7 +93,18 @@ export function ReservationForm({
 
   const isToday = selectedDate === minDate;
 
+  function getRemainingForSlot(slot: string): number {
+    const booked = slotOccupancy[slot] ?? 0;
+    return Math.max(0, slotCapacity - booked);
+  }
+
+  function isSlotFull(slot: string): boolean {
+    if (selectedDate.length !== 10) return false;
+    return getRemainingForSlot(slot) < partySize;
+  }
+
   function isSlotDisabled(slot: string): boolean {
+    if (isSlotFull(slot)) return true;
     if (!isToday) return false;
     const [hh, mm] = slot.split(":").map(Number);
     const slotMinutes = hh * 60 + mm;
@@ -132,8 +168,8 @@ export function ReservationForm({
         )}
 
         {!state.summary.emailSent && state.summary.emailError && (
-          <p className="mt-2 rounded-lg border border-[#E8742C]/60 bg-[#E8742C]/15 px-4 py-2.5 text-xs text-[#F5EBDD]">
-            Info Resend (dev) : {state.summary.emailError}
+          <p className="mt-2 rounded-lg border border-[#E8742C]/50 bg-[#E8742C]/15 px-4 py-2.5 text-sm text-[#F5EBDD]">
+            L’e-mail récapitulatif n’a pas pu être envoyé, mais votre réservation est bien enregistrée.
           </p>
         )}
 
@@ -342,6 +378,8 @@ export function ReservationForm({
         ) : (
           <div className="flex flex-wrap gap-2">
             {TIME_SLOTS.map((slot) => {
+              const full = isSlotFull(slot);
+              const remaining = getRemainingForSlot(slot);
               const disabled = isSlotDisabled(slot);
               const active = !disabled && effectiveTime === slot;
               return (
@@ -350,9 +388,11 @@ export function ReservationForm({
                   type="button"
                   disabled={disabled}
                   title={
-                    disabled
-                      ? "Créneau déjà passé ou trop proche"
-                      : `Choisir ${slot}`
+                    full
+                      ? `Créneau complet (${remaining} place(s) restante(s))`
+                      : disabled
+                        ? "Créneau déjà passé ou trop proche"
+                        : `Choisir ${slot} (${remaining} places disponibles)`
                   }
                   whileTap={
                     shouldReduceMotion || disabled ? undefined : { scale: 0.96 }
@@ -366,7 +406,17 @@ export function ReservationForm({
                         : "border-[#F5EBDD]/15 bg-[#1A120B]/50 text-[#CBBBA8] hover:border-[#E8742C]/50 hover:text-[#F5EBDD] cursor-pointer"
                   }`}
                 >
-                  {slot}
+                  <span>{slot}</span>
+                  {selectedDate.length === 10 && full && (
+                    <span className="ml-1 text-[10px] no-underline text-[#E8742C]">
+                      Complet
+                    </span>
+                  )}
+                  {selectedDate.length === 10 && !full && !disabled && remaining <= 15 && (
+                    <span className="ml-1 text-[10px] text-[#E8742C]">
+                      ({remaining} pl.)
+                    </span>
+                  )}
                 </motion.button>
               );
             })}

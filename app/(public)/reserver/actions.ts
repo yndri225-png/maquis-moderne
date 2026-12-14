@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 import { reservationSchema } from "@/lib/validation/reservation";
 
@@ -61,6 +62,15 @@ export async function createReservationAction(
         time: String(formData.get("time") ?? ""),
         emailSent: false,
       },
+    };
+  }
+
+  // 1b. Rate limiting anti-spam : 5 réservations max / 10 min par IP
+  const rl = await checkRateLimit("public:reservation", 5, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return {
+      error: "Trop de demandes de réservation envoyées récemment. Veuillez patienter quelques minutes.",
+      values: rawValues,
     };
   }
 
@@ -136,6 +146,38 @@ export async function createReservationAction(
     return {
       error:
         "Vous avez déjà effectué 3 demandes aujourd'hui avec ce numéro. Écrivez-nous directement sur WhatsApp.",
+      values: rawValues,
+    };
+  }
+
+  // 3b. Contrôle de capacité maximale par créneau (anti-surbooking)
+  const [{ data: settingsRow }, { data: bookedCovers }] = await Promise.all([
+    supabase
+      .from("settings")
+      .select("capacity_per_slot")
+      .eq("id", 1)
+      .maybeSingle(),
+    supabase.rpc("reservations_covers_for_slot", {
+      p_reserved_at: reservedIso,
+    }),
+  ]);
+
+  const maxCapacity = Number(settingsRow?.capacity_per_slot ?? 100) || 100;
+  const currentCovers = typeof bookedCovers === "number" ? bookedCovers : 0;
+  const remainingSeats = Math.max(0, maxCapacity - currentCovers);
+
+  if (currentCovers + parsed.data.party_size > maxCapacity) {
+    return {
+      error:
+        remainingSeats === 0
+          ? `Le créneau de ${parsed.data.time} est complet (${maxCapacity} places). Veuillez choisir un autre horaire.`
+          : `Il ne reste que ${remainingSeats} place(s) disponible(s) à ${parsed.data.time}. Choisissez un autre créneau ou réduisez le nombre de personnes.`,
+      fieldErrors: {
+        time:
+          remainingSeats === 0
+            ? "Créneau complet."
+            : `${remainingSeats} place(s) restante(s) sur ce créneau.`,
+      },
       values: rawValues,
     };
   }

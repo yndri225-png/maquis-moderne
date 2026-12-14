@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 
 const reviewSchema = z.object({
@@ -57,6 +58,14 @@ export async function submitReviewAction(
   const honeypot = String(formData.get("website") ?? "").trim();
   if (honeypot.length > 0) {
     return { success: true };
+  }
+
+  // Rate limiting anti-spam : 4 avis max / 15 min par IP
+  const rl = await checkRateLimit("public:review", 4, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return {
+      error: "Trop d'avis envoyés récemment. Veuillez patienter quelques minutes.",
+    };
   }
 
   const parsed = reviewSchema.safeParse({

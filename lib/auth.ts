@@ -17,7 +17,7 @@ export const requireAdmin = cache(async () => {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user) {
+  if (authError || !user || !user.email_confirmed_at) {
     redirect("/admin/login");
   }
 

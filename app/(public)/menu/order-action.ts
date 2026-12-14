@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { formatFCFA } from "@/lib/config";
 import { normalizeCIPhone } from "@/lib/phone";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 
 const orderSchema = z
@@ -94,9 +95,19 @@ export async function createOrderAction(
   formData: FormData
 ): Promise<OrderActionState> {
   // Honeypot anti-bot
-  const honeypot = String(formData.get("website") ?? "").trim();
+  const honeypot = String(
+    formData.get("website") ?? formData.get("website_trap") ?? ""
+  ).trim();
   if (honeypot.length > 0) {
     return { success: true };
+  }
+
+  // Rate limiting anti-spam : 6 commandes max / 10 min par IP
+  const rl = await checkRateLimit("public:order", 6, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return {
+      error: "Trop de commandes envoyées en peu de temps. Veuillez patienter quelques minutes.",
+    };
   }
 
   const parsed = orderSchema.safeParse({

@@ -62,14 +62,14 @@ export async function proxy(request: NextRequest) {
 
   // Si on accède à /admin/* (hors /admin/login) sans session → redirection rapide vers /admin/login
   // (La vérification fine du rôle 'admin' dans profiles est effectuée par requireAdmin() côté serveur.)
-  if (!isLoginPage && !user) {
+  if (!isLoginPage && (!user || !user.email_confirmed_at)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/admin/login";
     return NextResponse.redirect(loginUrl);
   }
 
   // Si un admin déjà connecté va sur /admin/login → redirection directe vers /admin/dashboard
-  if (isLoginPage && user) {
+  if (isLoginPage && user && user.email_confirmed_at) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("role")

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { normalizeCIPhone } from "@/lib/phone";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 
 const contactSchema = z.object({
@@ -48,6 +49,14 @@ export async function sendContactMessageAction(
   const honeypot = String(formData.get("website") ?? "").trim();
   if (honeypot.length > 0) {
     return { success: true };
+  }
+
+  // Rate limiting anti-spam : 4 messages max / 10 min par IP
+  const rl = await checkRateLimit("public:contact", 4, 10 * 60 * 1000);
+  if (!rl.allowed) {
+    return {
+      error: "Trop de messages envoyés récemment. Veuillez patienter quelques minutes.",
+    };
   }
 
   const parsed = contactSchema.safeParse({

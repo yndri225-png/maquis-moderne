@@ -151,6 +151,59 @@ export function PublicMenuClient({
   );
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [orderingItem, setOrderingItem] = useState<OrderableDish | null>(null);
+  const [lang, setLang] = useState<"fr" | "en">("fr");
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [enTranslations, setEnTranslations] = useState<{
+    categories: Record<string, string>;
+    items: Record<string, { name: string; description: string }>;
+  } | null>(null);
+
+  async function handleSwitchLang(target: "fr" | "en") {
+    if (target === "fr") {
+      setLang("fr");
+      return;
+    }
+    if (enTranslations) {
+      setLang("en");
+      return;
+    }
+    setIsTranslating(true);
+    try {
+      const res = await fetch("/api/translate-menu", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          categories: categories.map((c) => ({ id: c.id, name: c.name })),
+          items: items.map((i) => ({
+            id: i.id,
+            name: i.name,
+            description: i.description,
+          })),
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          categories: Record<string, string>;
+          items: Record<string, { name: string; description: string }>;
+        };
+        setEnTranslations(data);
+        setLang("en");
+      }
+    } catch {
+      // Reste en français si erreur réseau
+    } finally {
+      setIsTranslating(false);
+    }
+  }
+
+  const getCategoryName = (cat: PublicCategory) =>
+    lang === "en" ? (enTranslations?.categories[String(cat.id)] ?? cat.name) : cat.name;
+  const getItemName = (item: PublicMenuItem) =>
+    lang === "en" ? (enTranslations?.items[item.id]?.name ?? item.name) : item.name;
+  const getItemDescription = (item: PublicMenuItem) =>
+    lang === "en"
+      ? (enTranslations?.items[item.id]?.description ?? item.description)
+      : item.description;
 
   const ratingMap = useMemo(
     () => new Map(ratings.map((r) => [r.menu_item_id, r])),
@@ -315,9 +368,39 @@ export function PublicMenuClient({
           ==================================================================== */}
       <section className="space-y-6">
         <div>
-          <p className="text-xs uppercase tracking-widest text-[#CBBBA8] mb-3">
-            Choisir un jour (sur 2 semaines — à partir d&apos;aujourd&apos;hui)
-          </p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs uppercase tracking-widest text-[#CBBBA8]">
+              {lang === "en"
+                ? "Choose a day (next 2 weeks — starting today)"
+                : "Choisir un jour (sur 2 semaines — à partir d'aujourd'hui)"}
+            </p>
+            {/* Sélecteur de langue FR / EN avec traduction API automatique */}
+            <div className="inline-flex items-center gap-1 rounded-full border border-[#F5EBDD]/20 bg-[#241A11] p-1">
+              <button
+                type="button"
+                onClick={() => handleSwitchLang("fr")}
+                className={`min-h-[32px] rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  lang === "fr"
+                    ? "bg-[#E8742C] text-[#1A120B]"
+                    : "text-[#CBBBA8] hover:text-[#F5EBDD]"
+                }`}
+              >
+                🇫🇷 FR
+              </button>
+              <button
+                type="button"
+                disabled={isTranslating}
+                onClick={() => handleSwitchLang("en")}
+                className={`min-h-[32px] rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${
+                  lang === "en"
+                    ? "bg-[#E8742C] text-[#1A120B]"
+                    : "text-[#CBBBA8] hover:text-[#F5EBDD]"
+                }`}
+              >
+                {isTranslating ? "Traduction…" : "🇬🇧 EN"}
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             {twoWeekDays.map((day) => {
               const isSelected = selectedDateIndex === day.index;
@@ -468,7 +551,7 @@ export function PublicMenuClient({
                     : "bg-[#241A11] text-[#CBBBA8] hover:text-[#F5EBDD]"
                 }`}
               >
-                {cat.name}
+                {getCategoryName(cat)}
               </a>
             );
           })}
@@ -503,7 +586,7 @@ export function PublicMenuClient({
                 className="font-display text-3xl sm:text-4xl font-bold uppercase tracking-[-0.02em] text-[#F5EBDD] border-b border-[#F5EBDD]/15 pb-4"
                 style={{ fontFamily: "var(--font-display)" }}
               >
-                {category.name}
+                {getCategoryName(category)}
               </h2>
 
               <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -560,16 +643,16 @@ export function PublicMenuClient({
                             href={`/menu/${item.id}`}
                             className="text-lg font-medium text-[#F5EBDD] hover:text-[#E8742C] transition-colors"
                           >
-                            {item.name}
+                            {getItemName(item)}
                           </Link>
                           <span className="text-base font-bold whitespace-nowrap text-[#E8742C]">
                             {formatFCFA(item.price_fcfa)}
                           </span>
                         </div>
 
-                        {item.description && (
+                        {getItemDescription(item) && (
                           <p className="mt-2 text-sm text-[#CBBBA8] line-clamp-2">
-                            {item.description}
+                            {getItemDescription(item)}
                           </p>
                         )}
 

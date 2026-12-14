@@ -6,6 +6,7 @@ import type { AdminReservationRow } from "@/components/admin/ReservationsAdminLi
 import {
   exportAnalyticsToExcel,
   exportOrdersToCsv,
+  exportReservationsToCsv,
   type AnalyticsMessageRow,
   type AnalyticsReviewRow,
   type DailyBucket,
@@ -82,6 +83,9 @@ export function AdminAnalyticsDashboard({
   const [preset, setPreset] = useState<PresetKey>("30d");
   const [startDate, setStartDate] = useState(initial.start);
   const [endDate, setEndDate] = useState(initial.end);
+  const [chartMetric, setChartMetric] = useState<"revenue" | "reservations">(
+    "revenue"
+  );
   const [hoveredDay, setHoveredDay] = useState<DailyBucket | null>(null);
 
   const selectPreset = (key: Exclude<PresetKey, "custom">) => {
@@ -289,6 +293,10 @@ export function AdminAnalyticsDashboard({
     1,
     ...dailyBuckets.map((d) => d.revenueFcfa)
   );
+  const maxDailyReservations = Math.max(
+    1,
+    ...dailyBuckets.map((d) => d.reservationsCount)
+  );
   const maxDishQty = Math.max(1, ...topDishes.map((d) => d.qty));
 
   const handleExportExcel = () => {
@@ -308,6 +316,13 @@ export function AdminAnalyticsDashboard({
   const handleExportCsv = () => {
     exportOrdersToCsv(
       filtered.fOrders,
+      `${startDate || "debut"}_au_${endDate || toLocalYmd(new Date())}`
+    );
+  };
+
+  const handleExportReservationsCsv = () => {
+    exportReservationsToCsv(
+      filtered.fReservations,
       `${startDate || "debut"}_au_${endDate || toLocalYmd(new Date())}`
     );
   };
@@ -334,14 +349,21 @@ export function AdminAnalyticsDashboard({
             onClick={handleExportExcel}
             className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-[#2F5D3A] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-[#244a2d] transition cursor-pointer"
           >
-            <span>📊 Exporter Excel (.xlsx)</span>
+            <span>📊 Exporter Excel (.xls)</span>
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
             className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-[#2A2420]/20 bg-white px-4 py-2 text-sm font-semibold text-[#2A2420] shadow-sm hover:border-[#E8792B] transition cursor-pointer"
           >
-            <span>📄 Export CSV</span>
+            <span>📄 CSV Commandes</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportReservationsCsv}
+            className="min-h-[42px] inline-flex items-center gap-2 rounded-xl border border-[#2A2420]/20 bg-white px-4 py-2 text-sm font-semibold text-[#2A2420] shadow-sm hover:border-[#2F5D3A] transition cursor-pointer"
+          >
+            <span>📅 CSV Réservations (Power BI)</span>
           </button>
         </div>
       </div>
@@ -489,24 +511,53 @@ export function AdminAnalyticsDashboard({
         </div>
       </div>
 
-      {/* Graphique d'évolution journalière */}
+      {/* Graphique d'évolution journalière (CA ou Réservations/jour) */}
       <div className="rounded-2xl border border-[#2A2420]/10 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-base font-bold text-[#2A2420]">
-              Évolution journalière du chiffre d&apos;affaires
+              {chartMetric === "revenue"
+                ? "Évolution journalière du chiffre d'affaires"
+                : "Nombre de réservations par jour"}
             </h2>
             <p className="text-xs text-[#2A2420]/60">
               Survolez une barre pour voir le détail complet de la journée.
             </p>
           </div>
-          {hoveredDay && (
-            <div className="rounded-xl border border-[#E8792B]/30 bg-[#F6EFE4] px-3.5 py-1.5 text-xs font-medium text-[#2A2420]">
-              <strong>{hoveredDay.date}</strong> : {formatFCFA(hoveredDay.revenueFcfa)}{" "}
-              · {hoveredDay.ordersCount} cmd · {hoveredDay.reservationsCount} résa (
-              {hoveredDay.coversCount} pers.)
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full bg-[#2A2420]/5 p-1">
+              <button
+                type="button"
+                onClick={() => setChartMetric("revenue")}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  chartMetric === "revenue"
+                    ? "bg-[#E8792B] text-white"
+                    : "text-[#2A2420]/70 hover:text-[#2A2420]"
+                }`}
+              >
+                CA (FCFA)
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMetric("reservations")}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  chartMetric === "reservations"
+                    ? "bg-[#2F5D3A] text-white"
+                    : "text-[#2A2420]/70 hover:text-[#2A2420]"
+                }`}
+              >
+                Réservations / jour
+              </button>
             </div>
-          )}
+            {hoveredDay && (
+              <div className="rounded-xl border border-[#E8792B]/30 bg-[#F6EFE4] px-3.5 py-1.5 text-xs font-medium text-[#2A2420]">
+                <strong>{hoveredDay.date}</strong> :{" "}
+                {formatFCFA(hoveredDay.revenueFcfa)} · {hoveredDay.ordersCount}{" "}
+                cmd · {hoveredDay.reservationsCount} résa (
+                {hoveredDay.coversCount} pers.)
+              </div>
+            )}
+          </div>
         </div>
 
         {dailyBuckets.length === 0 ? (
@@ -517,24 +568,34 @@ export function AdminAnalyticsDashboard({
           <div className="overflow-x-auto pb-2">
             <div className="flex min-w-[520px] items-end gap-1.5 h-52 pt-4 px-1 border-b border-[#2A2420]/10">
               {dailyBuckets.map((day) => {
+                const val =
+                  chartMetric === "revenue"
+                    ? day.revenueFcfa
+                    : day.reservationsCount;
+                const maxVal =
+                  chartMetric === "revenue"
+                    ? maxDailyRevenue
+                    : maxDailyReservations;
                 const heightPct = Math.max(
-                  day.revenueFcfa > 0 ? 8 : 2,
-                  Math.round((day.revenueFcfa / maxDailyRevenue) * 100)
+                  val > 0 ? 10 : 2,
+                  Math.round((val / maxVal) * 100)
                 );
+                const activeColor =
+                  chartMetric === "revenue"
+                    ? "bg-[#E8792B] group-hover:bg-[#141110]"
+                    : "bg-[#2F5D3A] group-hover:bg-[#141110]";
                 return (
                   <div
                     key={day.date}
                     onMouseEnter={() => setHoveredDay(day)}
                     onMouseLeave={() => setHoveredDay(null)}
                     className="group flex-1 flex flex-col items-center justify-end h-full min-w-[14px] cursor-pointer"
-                    title={`${day.date} : ${formatFCFA(day.revenueFcfa)} (${day.ordersCount} cmd)`}
+                    title={`${day.date} : ${formatFCFA(day.revenueFcfa)} (${day.ordersCount} cmd, ${day.reservationsCount} résa)`}
                   >
                     <div
                       style={{ height: `${heightPct}%` }}
                       className={`w-full max-w-[28px] rounded-t-md transition-all ${
-                        day.revenueFcfa > 0
-                          ? "bg-[#E8792B] group-hover:bg-[#141110]"
-                          : "bg-[#2A2420]/10"
+                        val > 0 ? activeColor : "bg-[#2A2420]/10"
                       }`}
                     />
                   </div>
@@ -613,7 +674,7 @@ export function AdminAnalyticsDashboard({
 
           <div className="rounded-xl border border-[#2A2420]/10 bg-[#F6EFE4]/70 p-3.5 text-xs text-[#2A2420]/75">
             <strong>Astuce Data Analyste :</strong> le fichier Excel (
-            <code className="font-mono">.xlsx</code>) contient 5 onglets prêts
+            <code className="font-mono">.xls</code>) contient 5 onglets prêts
             pour vos tableaux croisés dynamiques (<em>Synthèse KPIs</em>,{" "}
             <em>Journal Quotidien</em>, <em>Commandes</em>,{" "}
             <em>Réservations</em>, <em>Avis &amp; Messages</em>).

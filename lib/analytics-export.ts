@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import type { AdminOrderRow } from "@/components/admin/OrdersAdminList";
 import type { AdminReservationRow } from "@/components/admin/ReservationsAdminList";
 
@@ -63,14 +62,59 @@ function formatIsoDateTime(iso: string): string {
   }
 }
 
+function escapeXml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildWorksheetXml(
+  sheetName: string,
+  rows: Record<string, string | number>[]
+): string {
+  const safeName = escapeXml(sheetName.slice(0, 31));
+  const safeRows = rows.length > 0 ? rows : [{ Info: "Aucune donnée sur la période" }];
+  const headers = Object.keys(safeRows[0]);
+
+  const headerXml =
+    "<Row>" +
+    headers
+      .map(
+        (h) =>
+          `<Cell ss:StyleID="header"><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`
+      )
+      .join("") +
+    "</Row>";
+
+  const bodyXml = safeRows
+    .map(
+      (row) =>
+        "<Row>" +
+        headers
+          .map((h) => {
+            const val = row[h];
+            if (typeof val === "number" && Number.isFinite(val)) {
+              return `<Cell><Data ss:Type="Number">${val}</Data></Cell>`;
+            }
+            return `<Cell><Data ss:Type="String">${escapeXml(val)}</Data></Cell>`;
+          })
+          .join("") +
+        "</Row>"
+    )
+    .join("");
+
+  return `<Worksheet ss:Name="${safeName}"><Table>${headerXml}${bodyXml}</Table></Worksheet>`;
+}
+
 /**
- * Exporte un classeur Excel (.xlsx) multi-onglets prêt pour l'analyse de données.
+ * Exporte un classeur Excel multi-onglets (SpreadsheetML XML, zéro dépendance vulnérable)
+ * prêt pour Excel, LibreOffice Calc et Power BI.
  */
 export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
-  const wb = XLSX.utils.book_new();
-
-  // Onglet 1 : Synthèse KPIs
-  const kpiRows = [
+  const kpiRows: Record<string, string | number>[] = [
     { Indicateur: "Période analysée", Valeur: payload.periodLabel },
     { Indicateur: "Date début", Valeur: payload.startDate || "Début" },
     { Indicateur: "Date fin", Valeur: payload.endDate || "Aujourd'hui" },
@@ -109,12 +153,8 @@ export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
       Valeur: payload.kpis.messagesCount,
     },
   ];
-  const wsKpi = XLSX.utils.json_to_sheet(kpiRows);
-  wsKpi["!cols"] = [{ wch: 42 }, { wch: 24 }];
-  XLSX.utils.book_append_sheet(wb, wsKpi, "Synthèse KPIs");
 
-  // Onglet 2 : Journal quotidien (idéal pour graphiques / TCD)
-  const dailyRows = payload.daily.map((d) => ({
+  const dailyRows: Record<string, string | number>[] = payload.daily.map((d) => ({
     Date: d.date,
     Commandes: d.ordersCount,
     "CA (FCFA)": d.revenueFcfa,
@@ -123,22 +163,8 @@ export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
     Avis: d.reviewsCount,
     Messages: d.messagesCount,
   }));
-  const wsDaily = XLSX.utils.json_to_sheet(
-    dailyRows.length > 0 ? dailyRows : [{ Date: "Aucune donnée" }]
-  );
-  wsDaily["!cols"] = [
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 14 },
-    { wch: 12 },
-    { wch: 10 },
-    { wch: 12 },
-  ];
-  XLSX.utils.book_append_sheet(wb, wsDaily, "Journal Quotidien");
 
-  // Onglet 3 : Commandes détaillées
-  const orderRows = payload.orders.map((o) => ({
+  const orderRows: Record<string, string | number>[] = payload.orders.map((o) => ({
     ID: o.id,
     "Date / Heure": formatIsoDateTime(o.created_at),
     "Date ISO": o.created_at.slice(0, 10),
@@ -154,13 +180,8 @@ export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
     Adresse: o.delivery_address ?? "",
     Note: o.note ?? "",
   }));
-  const wsOrders = XLSX.utils.json_to_sheet(
-    orderRows.length > 0 ? orderRows : [{ Info: "Aucune commande sur la période" }]
-  );
-  XLSX.utils.book_append_sheet(wb, wsOrders, "Commandes");
 
-  // Onglet 4 : Réservations détaillées
-  const resRows = payload.reservations.map((r) => ({
+  const resRows: Record<string, string | number>[] = payload.reservations.map((r) => ({
     ID: r.id,
     "Date Réservation": formatIsoDateTime(r.reserved_at),
     "Date ISO": r.reserved_at.slice(0, 10),
@@ -173,13 +194,8 @@ export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
     Note: r.note ?? "",
     "Créée le": formatIsoDateTime(r.created_at),
   }));
-  const wsRes = XLSX.utils.json_to_sheet(
-    resRows.length > 0 ? resRows : [{ Info: "Aucune réservation sur la période" }]
-  );
-  XLSX.utils.book_append_sheet(wb, wsRes, "Réservations");
 
-  // Onglet 5 : Avis & Messages
-  const feedbackRows = [
+  const feedbackRows: Record<string, string | number>[] = [
     ...payload.reviews.map((rv) => ({
       Type: "Avis client",
       Date: formatIsoDateTime(rv.created_at),
@@ -197,16 +213,36 @@ export function exportAnalyticsToExcel(payload: AnalyticsExportPayload) {
       Statut: m.is_read ? "Lu" : "Non lu",
     })),
   ];
-  const wsFeedback = XLSX.utils.json_to_sheet(
-    feedbackRows.length > 0
-      ? feedbackRows
-      : [{ Info: "Aucun avis ni message sur la période" }]
-  );
-  XLSX.utils.book_append_sheet(wb, wsFeedback, "Avis & Messages");
+
+  const workbookXml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<?mso-application progid="Excel.Sheet"?>',
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"',
+    ' xmlns:o="urn:schemas-microsoft-com:office:office"',
+    ' xmlns:x="urn:schemas-microsoft-com:office:excel"',
+    ' xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
+    "<Styles>",
+    '<Style ss:ID="header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#141110" ss:Pattern="Solid"/></Style>',
+    "</Styles>",
+    buildWorksheetXml("Synthèse KPIs", kpiRows),
+    buildWorksheetXml("Journal Quotidien", dailyRows),
+    buildWorksheetXml("Commandes", orderRows),
+    buildWorksheetXml("Réservations", resRows),
+    buildWorksheetXml("Avis & Messages", feedbackRows),
+    "</Workbook>",
+  ].join("");
 
   const safeStart = payload.startDate || "debut";
   const safeEnd = payload.endDate || new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `maquis-moderne-analytics_${safeStart}_au_${safeEnd}.xlsx`);
+  const blob = new Blob([workbookXml], {
+    type: "application/vnd.ms-excel;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `maquis-moderne-analytics_${safeStart}_au_${safeEnd}.xls`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 /**
@@ -266,6 +302,64 @@ export function exportOrdersToCsv(orders: AdminOrderRow[], filenameSuffix: strin
   const a = document.createElement("a");
   a.href = url;
   a.download = `maquis-moderne-commandes_${filenameSuffix}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Exporte les réservations en CSV UTF-8 (séparateur ;) prêt pour Power BI / Python (pandas).
+ */
+export function exportReservationsToCsv(
+  reservations: AdminReservationRow[],
+  filenameSuffix: string
+) {
+  const headers = [
+    "ID",
+    "Date_Reservation_ISO",
+    "Heure",
+    "Client",
+    "Telephone",
+    "Email",
+    "Personnes",
+    "Occasion",
+    "Statut",
+    "Note",
+    "Creee_Le_ISO",
+  ];
+
+  const escapeCell = (val: unknown) => {
+    const str = String(val ?? "").replace(/"/g, '""');
+    return `"${str}"`;
+  };
+
+  const lines = [
+    headers.join(";"),
+    ...reservations.map((r) =>
+      [
+        r.id,
+        r.reserved_at.slice(0, 10),
+        r.reserved_at.slice(11, 16),
+        r.customer_name,
+        r.phone,
+        r.email ?? "",
+        r.party_size,
+        r.occasion ?? "",
+        r.status,
+        r.note ?? "",
+        r.created_at.slice(0, 19),
+      ]
+        .map(escapeCell)
+        .join(";")
+    ),
+  ];
+
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `maquis-moderne-reservations_${filenameSuffix}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
